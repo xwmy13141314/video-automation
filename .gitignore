@@ -25,5 +25,8 @@ outputs/
 # Video Studio 运行时数据(项目音频/帧图/MP4,体积大且可随时重新生成)
 video-studio/data/
 
+# Kokoro TTS 模型文件(约 330MB,按 README 自行下载)
+video-studio/models/
+
 # WorkBuddy 托管环境(本机工具链,与项目无关)
 .workbuddy/

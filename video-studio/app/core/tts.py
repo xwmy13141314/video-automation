@@ -88,34 +88,56 @@ async def edge_tts_synthesize(text: str, voice: str = "zh-CN-XiaoxiaoNeural",
 
 
 # ---------------------------------------------------------------------------
-# Kokoro（本地引擎，可选；pip install kokoro-onnx + 模型文件）
+# Kokoro（本地引擎；kokoro-onnx 包 + models/kokoro-v1.1-zh.onnx 中文模型）
 # ---------------------------------------------------------------------------
-KOKORO_MODEL = Path(__file__).resolve().parent.parent.parent / "models" / "kokoro-v1.0.onnx"
+KOKORO_MODEL = Path(__file__).resolve().parent.parent.parent / "models" / "kokoro-v1.1-zh.onnx"
+KOKORO_VOICES_FILE = KOKORO_MODEL.with_name("voices-v1.1-zh.bin")
 _kokoro_instance = None
+
+# 声音映射（Kokoro 中文声库 v1.1-zh：女声 zf_ 起，男声 zm_009 起）
+KOKORO_VOICES = {
+    "智菲（女·温柔）": "zf_001",
+    "智蕾（女·活泼）": "zf_002",
+    "智琳（女·知性）": "zf_003",
+    "智川（男·磁性）": "zm_009",
+    "智远（男·稳重）": "zm_010",
+}
+
+# 跨引擎兜底声音映射（一边失败自动换另一边时使用）
+VOICE_CROSS_MAP = {
+    "zh-CN-XiaoxiaoNeural": "zf_001", "zf_001": "zh-CN-XiaoxiaoNeural",
+    "zh-CN-XiaochenNeural": "zf_002", "zf_002": "zh-CN-XiaochenNeural",
+    "zh-CN-XiaohanNeural": "zf_003",   "zf_003": "zh-CN-XiaohanNeural",
+    "zh-CN-YunxiNeural": "zm_009",     "zm_009": "zh-CN-YunxiNeural",
+    "zh-CN-YunyangNeural": "zm_010",   "zm_010": "zh-CN-YunyangNeural",
+}
 
 
 def kokoro_available() -> bool:
     try:
         import kokoro_onnx  # noqa
-        return True
     except ImportError:
         return False
+    return KOKORO_MODEL.exists() and KOKORO_VOICES_FILE.exists()
 
 
 async def kokoro_tts_synthesize(text: str, voice: str = "zf_001") -> TTSResult:
-    """Kokoro 本地合成（确定性、离线）。需 kokoro-onnx 包 + 模型。"""
-    global _kokoro_instance
-    if _kokoro_instance is None:
-        import kokoro_onnx
-        _kokoro_instance = kokoro_onnx.KOKORO_FROM_FILE(
-            str(KOKORO_MODEL), voices_path=str(KOKORO_MODEL.with_name("voices-v1.0.bin")))
-    config = {"lang": "zh", "speed": 1.0}
-    # kokoro 是同步 CPU 推理，放到线程池避免阻塞事件循环
+    """Kokoro 本地合成（离线、确定性）。CPU 推理放线程池，避免阻塞事件循环。"""
     loop = asyncio.get_running_loop()
-    audio, sample_rate = await loop.run_in_executor(
-        None, lambda: _kokoro_instance.create(text, voice=voice, speed=1.0, lang="zh"))
-    wav = pcm_to_wav(audio, sample_rate)
-    return TTSResult(wav, len(audio) / sample_rate, engine="kokoro")
+
+    def _synth() -> tuple[bytes, float]:
+        global _kokoro_instance
+        if _kokoro_instance is None:
+            from kokoro_onnx import Kokoro
+            _kokoro_instance = Kokoro(str(KOKORO_MODEL), str(KOKORO_VOICES_FILE))
+        # espeak-ng 的普通话语言码是 "cmn"（非 "zh"）
+        audio, sample_rate = _kokoro_instance.create(text, voice=voice, speed=1.0, lang="cmn")
+        import numpy as np
+        pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype("<i2").tobytes()
+        return pcm_to_wav(pcm, sample_rate), len(audio) / sample_rate
+
+    wav, duration = await loop.run_in_executor(None, _synth)
+    return TTSResult(wav, duration, engine="kokoro")
 
 
 def pcm_to_wav(pcm: bytes, sample_rate: int, channels: int = 1, width: int = 2) -> bytes:
@@ -136,12 +158,20 @@ async def synthesize(text: str, voice: str, engine: str = "edge") -> TTSResult:
     text = text.strip()
     if not text:
         raise ValueError("配音文案为空")
-    if engine == "kokoro" and kokoro_available():
-        try:
-            return await kokoro_tts_synthesize(text, voice)
-        except Exception:
-            pass  # 本地引擎失败自动回退 Edge
-    return await edge_tts_synthesize(text, voice)
+    if engine == "kokoro":
+        if kokoro_available():
+            try:
+                return await kokoro_tts_synthesize(text, voice)
+            except Exception:
+                pass  # 本地引擎失败自动回退 Edge
+        return await edge_tts_synthesize(text, VOICE_CROSS_MAP.get(voice, "zh-CN-XiaoxiaoNeural"))
+    # 默认 Edge 在线；失败（如未开代理）时若本地可用自动回退
+    try:
+        return await edge_tts_synthesize(text, voice)
+    except Exception:
+        if kokoro_available():
+            return await kokoro_tts_synthesize(text, VOICE_CROSS_MAP.get(voice, "zf_001"))
+        raise
 
 
 # ---------------------------------------------------------------------------

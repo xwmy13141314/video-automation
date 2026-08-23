@@ -27,7 +27,7 @@ from .core import projects as store
 from .core.models import LAYOUT_INFO, Project, Scene, THEMES, Project as ProjectModel
 from .core.renderer import RESOLUTIONS, render_project, render_scene_html
 from .core.script_engine import generate_scenes, generate_scenes_llm
-from .core.tts import EDGE_VOICES, synthesize
+from .core.tts import EDGE_VOICES, KOKORO_VOICES, kokoro_available, synthesize
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -50,6 +50,10 @@ async def meta():
         "themes": {k: v["name"] for k, v in THEMES.items()},
         "layouts": LAYOUT_INFO,
         "voices": EDGE_VOICES,
+        "engines": {
+            "edge": {"voices": EDGE_VOICES, "available": True},
+            "kokoro": {"voices": KOKORO_VOICES, "available": kokoro_available()},
+        },
         "resolutions": {k: f"{v[0]}x{v[1]}" for k, v in RESOLUTIONS.items()},
     }
 
@@ -61,6 +65,7 @@ class CreateRequest(BaseModel):
     theme: str = "clean-light"
     aspect: str = "16:9"
     voice: str = "zh-CN-XiaoxiaoNeural"
+    tts_engine: str = "edge"
     target_scenes: int | None = None
     use_llm: bool = False
 
@@ -82,6 +87,7 @@ async def create_project(req: CreateRequest):
         theme=req.theme if req.theme in THEMES else "clean-light",
         aspect=req.aspect if req.aspect in RESOLUTIONS else "16:9",
         voice=req.voice,
+        tts_engine=req.tts_engine if req.tts_engine in ("edge", "kokoro") else "edge",
         scenes=scenes,
         status="scripted",
     )

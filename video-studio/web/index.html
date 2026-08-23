@@ -159,7 +159,9 @@
       </div>
       <div class="row">
         <div>
-          <label>配音声音</label>
+          <label>配音引擎</label>
+          <select id="f-engine" onchange="fillVoices()"></select>
+          <label style="margin-top:6px">配音声音</label>
           <select id="f-voice"></select>
         </div>
         <div>
@@ -233,9 +235,18 @@ async function api(path, opts = {}) {
     `<div class="chip ${k === "clean-light" ? "active" : ""}" data-v="${k}" onclick="pick(this)">${v}</div>`).join("");
   $("f-aspect").innerHTML = [["16:9", "横屏 16:9"], ["9:16", "竖屏 9:16"]].map(([k, v]) =>
     `<div class="chip ${k === "16:9" ? "active" : ""}" data-v="${k}" onclick="pick(this)">${v}</div>`).join("");
-  $("f-voice").innerHTML = Object.entries(META.voices).map(([k, v]) =>
-    `<option value="${v}">${k}</option>`).join("");
+  const engines = META.engines || { edge: { voices: META.voices, available: true } };
+  $("f-engine").innerHTML = Object.entries(engines).map(([id, e]) =>
+    `<option value="${id}"${e.available ? "" : " disabled"}>${id === "kokoro" ? "本地合成（离线）" : "微软在线（需代理）"}${e.available ? "" : " · 未安装"}</option>`).join("");
+  if (engines.kokoro && engines.kokoro.available) $("f-engine").value = "kokoro";
+  fillVoices();
 })();
+function fillVoices() {
+  const eng = (META.engines || {})[$("f-engine").value];
+  const voices = eng ? eng.voices : META.voices;
+  $("f-voice").innerHTML = Object.entries(voices).map(([k, v]) =>
+    `<option value="${v}">${k}</option>`).join("");
+}
 function pick(el) {
   [...el.parentNode.children].forEach(c => c.classList.remove("active"));
   el.classList.add("active");
@@ -254,6 +265,7 @@ async function createProject() {
       title: $("f-title").value.trim() || "未命名项目",
       text, theme: picked("f-theme"), aspect: picked("f-aspect"),
       voice: $("f-voice").value,
+      tts_engine: $("f-engine").value,
       target_scenes: scenes ? parseInt(scenes) : null,
       use_llm: $("f-llm").value === "llm",
     }});
@@ -398,7 +410,7 @@ async function genSceneTts(i) {
 
 async function genTTS() {
   $("btn-tts").disabled = true;
-  $("edit-status").innerHTML = `<div class="status-bar info">配音生成中（Edge TTS 在线合成，稍候）…</div>`;
+  $("edit-status").innerHTML = `<div class="status-bar info">配音生成中（稍候，每个分镜需数秒）…</div>`;
   try {
     await saveProject(true);
     const r = await api(`/api/projects/${project.id}/tts`, { method: "POST" });

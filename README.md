@@ -25,8 +25,8 @@
 | **音画同步** | ✅ 已实现 | TTS 时长注入 GSAP 时间轴，动画总长 = 音频时长 |
 | **模板系统** | ✅ 已实现 | 3 套布局 + 3 套明亮简约主题 |
 | **Web UI** | ✅ 已实现 | 单页应用：文案→编辑→预览→渲染→下载 |
+| **Kokoro 本地 TTS** | ✅ 已实现 | 离线合成（默认引擎），5 种中文声音 |
 | **桌面应用打包** | 待开始 | 计划 Tauri/pywebview |
-| **Kokoro 本地 TTS** | 待开始 | 接口已预留，需下载模型 |
 | **LLM 智能分镜** | 待开始 | 接口已预留，需 API Key |
 | **Windows 支持** | 待开始 | 当前仅 macOS |
 
@@ -51,6 +51,12 @@ python run.py
 
 - **本机（WorkBuddy 环境）**：`run.py` 检测到当前 Python 缺依赖时，会自动切换到依赖齐全的隔离环境重启，无需手动安装。
 - **全新环境**：先 `pip install -r requirements.txt` 再启动。
+- **本地语音（推荐）**：下载 Kokoro 中文模型到 `video-studio/models/`（约 330MB，一次性）：
+  ```bash
+  cd video-studio/models
+  curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.1-zh.onnx
+  curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.1-zh.bin
+  ```
 
 首次运行会自动安装 Playwright Chromium（使用国内镜像加速）。
 
@@ -158,7 +164,7 @@ python run.py
 | **渲染** | Playwright | 1.45+ | 无头 Chromium 逐帧截图 |
 | **合成** | FFmpeg | 8.1+ | 帧序列+音频 → MP4 |
 | **动画** | GSAP 3 | 3.12.5 | 确定性时间轴（本地化） |
-| **TTS** | Edge TTS / Kokoro | 6.1+ / 待集成 | 双引擎，在线+本地 |
+| **TTS** | Edge TTS / Kokoro | 7.2.8 / 0.6.1 | 双引擎，在线+本地，互为兜底 |
 | **前端** | 原生 HTML/JS | — | 单页应用，无构建工具 |
 | **模板** | Jinja2 | 3.1+ | HTML 模板渲染 |
 | **数据** | Pydantic + JSON | 2.7+ | 数据模型 + 文件持久化 |
@@ -209,12 +215,13 @@ python run.py
 ### 已完成
 
 - **v0.1.0** (2026-08-17)：端到端闭环 — 文案→分镜→TTS→预览→MP4
+- **v0.1.1** (2026-08-23)：修复 Edge TTS 在被拦截网络下配音失败 — 自动探测系统代理
+- **v0.2.0** (2026-08-23)：Kokoro 本地 TTS 集成 — 离线合成、双引擎互为兜底
 
 ### 规划中
 
 | 版本 | 目标 |
 |------|------|
-| v0.2 | Kokoro 本地 TTS 集成（完全离线确定性） |
 | v0.3 | LLM 智能分镜默认启用 |
 | v0.4 | 更多动画模板（5+ 布局） |
 | v0.5 | 桌面应用打包（Tauri/pywebview） |
