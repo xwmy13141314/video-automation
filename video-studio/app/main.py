@@ -121,7 +121,10 @@ async def gen_tts(pid: str):
         if not scene.narration.strip():
             continue
         # 已有音频且配音未变则跳过（确定性 + 省时）
-        r = await synthesize(scene.narration, p.voice, p.tts_engine)
+        try:
+            r = await synthesize(scene.narration, p.voice, p.tts_engine)
+        except Exception as e:
+            raise HTTPException(502, f"配音失败：{e}")
         store.save_scene_audio(p, scene, r.audio, r.duration, r.words, r.engine)
         store.save_project(p)
     p.status = "audio-ready"
@@ -137,7 +140,10 @@ async def gen_scene_tts(pid: str, sid: str):
     scene = next((s for s in p.scenes if s.id == sid), None)
     if not scene:
         raise HTTPException(404, "场景不存在")
-    r = await synthesize(scene.narration, p.voice, p.tts_engine)
+    try:
+        r = await synthesize(scene.narration, p.voice, p.tts_engine)
+    except Exception as e:
+        raise HTTPException(502, f"配音失败：{e}")
     store.save_scene_audio(p, scene, r.audio, r.duration, r.words, r.engine)
     store.save_project(p)
     return {"duration": round(r.duration, 2)}

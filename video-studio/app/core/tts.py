@@ -33,15 +33,41 @@ EDGE_VOICES = {
 }
 
 
+def _detect_proxy() -> str | None:
+    """代理地址：优先环境变量，其次 macOS 系统代理设置（Edge 语音接口在部分网络下需代理可达）"""
+    import os
+    for key in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
+        if os.environ.get(key):
+            return os.environ[key]
+    try:
+        import subprocess
+        out = subprocess.run(["scutil", "--proxy"], capture_output=True,
+                             text=True, timeout=2).stdout
+        if "HTTPSEnable : 1" in out:
+            host = re.search(r"HTTPSProxy\s*:\s*(\S+)", out)
+            port = re.search(r"HTTPSPort\s*:\s*(\d+)", out)
+            if host and port:
+                return f"http://{host.group(1)}:{port.group(1)}"
+    except Exception:
+        pass
+    return None
+
+
 async def edge_tts_synthesize(text: str, voice: str = "zh-CN-XiaoxiaoNeural",
                               retries: int = 3) -> TTSResult:
-    """Edge TTS 在线合成，带重试（应对服务偶发连接重置）"""
+    """Edge TTS 在线合成，带重试（应对服务偶发连接重置）。
+
+    配置了系统/环境代理时优先走代理访问微软语音接口；
+    若代理持续失败，最后一次尝试改为直连（代理可能已关闭）。
+    """
     import edge_tts
 
+    proxy = _detect_proxy()
     last_err = None
     for attempt in range(retries):
+        use_proxy = proxy if (proxy and attempt < retries - 1) else None
         try:
-            communicate = edge_tts.Communicate(text=text, voice=voice, rate="+8%")
+            communicate = edge_tts.Communicate(text=text, voice=voice, rate="+8%", proxy=use_proxy)
             audio = bytearray()
             words: list[WordTimestamp] = []
             async for chunk in communicate.stream():
