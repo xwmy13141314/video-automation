@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>确定性渲染 · MVP 单分镜验证</title>
+<!-- GSAP 走 CDN（与 RugOne 一致，已验证渲染可用）；动画逻辑全部确定性，禁 Date.now/random/fetch -->
+<script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  /* 系统字体栈：渲染时零网络依赖，保证逐帧确定性（不依赖 Google Fonts 加载时机） */
+  body {
+    background: #0d0e10; color: #f5f5f7;
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", -apple-system, sans-serif;
+    overflow: hidden;
+  }
+
+  /* === 舞台：硬锁 1920x1080，溢出隐藏 = 防穿模的物理边界 === */
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #0d0e10; }
+
+  /* 场景层：默认隐藏，由 GSAP 控制显隐 */
+  .scene { position: absolute; inset: 0; opacity: 0; }
+
+  /* === 背景层（确定性渐变 + 网格，无随机） === */
+  #bg-grad {
+    position: absolute; inset: 0; z-index: 0;
+    background:
+      radial-gradient(circle at 75% 30%, rgba(0,229,160,0.12), transparent 55%),
+      radial-gradient(circle at 20% 80%, rgba(59,130,246,0.10), transparent 55%);
+  }
+  #bg-grid {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 64px 64px; /* 8px 网格基准的 8 倍 */
+  }
+
+  /* === 顶部状态条（信息密度，科技感） === */
+  #status-bar {
+    position: absolute; top: 48px; left: 80px; right: 80px; z-index: 10;
+    display: flex; justify-content: space-between;
+    font-size: 16px; letter-spacing: 0.24em; color: rgba(245,245,247,0.45);
+    font-family: "JetBrains Mono", "Consolas", monospace;
+  }
+  #status-bar .live { color: #00E5A0; }
+  #status-bar .live::before { content: "● "; }
+
+  /* === 主视觉区（安全区内，垂直居中偏上） === */
+  #hero {
+    position: absolute; left: 80px; right: 80px; top: 240px; z-index: 10;
+  }
+  .eyebrow {
+    font-size: 24px; letter-spacing: 0.3em; color: #00E5A0;
+    margin-bottom: 32px; text-transform: uppercase;
+    font-family: "JetBrains Mono", "Consolas", monospace;
+  }
+  h1 {
+    font-size: 200px; font-weight: 800; line-height: 0.95; letter-spacing: -4px;
+    color: #f5f5f7;
+  }
+  h1 .accent { color: #00E5A0; }
+  .sub {
+    margin-top: 40px; font-size: 36px; line-height: 1.5; color: rgba(245,245,247,0.7);
+    max-width: 1200px;
+  }
+
+  /* === 三特性卡片（stagger 入场） === */
+  #features {
+    position: absolute; left: 80px; right: 80px; bottom: 120px; z-index: 10;
+    display: flex; gap: 32px; /* 8px 网格 */
+  }
+  .feat {
+    flex: 1; padding: 32px 40px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-left: 4px solid #00E5A0;
+  }
+  .feat .num {
+    font-size: 16px; letter-spacing: 0.2em; color: rgba(245,245,247,0.4);
+    font-family: "JetBrains Mono", "Consolas", monospace; margin-bottom: 16px;
+  }
+  .feat .ttl { font-size: 32px; font-weight: 700; margin-bottom: 12px; }
+  .feat .desc { font-size: 20px; line-height: 1.6; color: rgba(245,245,247,0.6); }
+
+  /* === 底部品牌标 === */
+  #brand {
+    position: absolute; bottom: 48px; right: 80px; z-index: 10;
+    font-size: 18px; letter-spacing: 0.3em; color: rgba(245,245,247,0.3);
+    font-family: "JetBrains Mono", "Consolas", monospace;
+  }
+</style>
+</head>
+<body>
+
+<div id="stage"
+     data-composition-id="root"
+     data-start="0"
+     data-width="1920"
+     data-height="1080">
+
+  <div id="bg-grad"></div>
+  <div id="bg-grid"></div>
+
+  <!-- ========== 单分镜：10s 纯视觉确定性动画 ========== -->
+  <section id="scene1" class="scene clip" data-start="0" data-duration="10">
+
+    <div id="status-bar">
+      <span>RENDER · DETERMINISTIC</span>
+      <span>1080P · 30FPS</span>
+      <span class="live">MVP DEMO</span>
+    </div>
+
+    <div id="hero">
+      <div class="eyebrow">自动化视频引擎</div>
+      <h1>确定性<span class="accent">·</span>渲染</h1>
+      <p class="sub">音频主导 · 音画绝对同步 · 零丢帧逐帧输出</p>
+    </div>
+
+    <div id="features">
+      <div class="feat">
+        <div class="num">FEATURE 01</div>
+        <div class="ttl">确定性管线</div>
+        <div class="desc">同输入恒同输出，禁用随机与时钟。</div>
+      </div>
+      <div class="feat">
+        <div class="num">FEATURE 02</div>
+        <div class="ttl">音频主导</div>
+        <div class="desc">TTS 时长反向注入 GSAP 时间轴。</div>
+      </div>
+      <div class="feat">
+        <div class="num">FEATURE 03</div>
+        <div class="ttl">字级同步</div>
+        <div class="desc">Whisper 时间戳驱动画面入场钩子。</div>
+      </div>
+    </div>
+
+    <div id="brand">VIDEO-AUTOMATION · MVP</div>
+
+  </section>
+
+</div>
+
+<script>
+  // === 主时间轴（paused，由 HyperFrames 逐帧 seek 驱动，保证确定性）===
+  const main = gsap.timeline({ paused: true });
+  const FADE = 0.4;
+
+  // 单分镜 0–10s：所有动画以【绝对时间点】编排，杜绝相对时序漂移
+  main
+    // 0.0s 场景淡入
+    .to('#scene1', { opacity: 1, duration: FADE, ease: 'power2.out' }, 0)
+    // 0.3s 顶部状态条
+    .from('#status-bar', { opacity: 0, duration: 0.4 }, 0.3)
+    // 1.0s 眉标
+    .from('.eyebrow', { opacity: 0, y: 20, duration: 0.5 }, 1.0)
+    // 1.4s 主标题（重入场，电影感缓动）
+    .from('h1', { opacity: 0, y: 50, scale: 0.96, duration: 0.9, ease: 'power3.out' }, 1.4)
+    // 2.8s 副标题
+    .from('.sub', { opacity: 0, y: 24, duration: 0.5 }, 2.8)
+    // 3.6s 三特性卡片依次入场（stagger 0.18s）
+    .from('.feat', { opacity: 0, y: 40, duration: 0.5, stagger: 0.18, ease: 'power2.out' }, 3.6)
+    // 6.2s 底部品牌标
+    .from('#brand', { opacity: 0, duration: 0.4 }, 6.2)
+    // 9.4s 全场景淡出，10.0s 终
+    .to('#scene1', { opacity: 0, duration: 0.5, ease: 'power2.in' }, 9.4)
+    .set('#scene1', { opacity: 0 }, 10.0);
+
+  // === 注册到 HyperFrames（root 时间轴）===
+  window.__timelines = window.__timelines || {};
+  window.__timelines["root"] = main;
+</script>
+</body>
+</html>

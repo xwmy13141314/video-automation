@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频自动化工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card-shadow {
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        .scene-card {
+            transition: all 0.3s ease;
+        }
+        .scene-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="gradient-bg text-white py-6 shadow-lg">
+        <div class="container mx-auto px-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold">视频自动化工具</h1>
+                        <p class="text-white/80 text-sm">文本 → 分镜剧本 → 音频 → 预览</p>
+                    </div>
+                </div>
+                <div class="hidden md:flex items-center space-x-2 text-sm bg-white/10 rounded-lg px-3 py-2">
+                    <span class="w-2 h-2 bg-green-400 rounded-full"></span>
+                    <span>系统就绪</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <div class="grid lg:grid-cols-2 gap-8">
+            <!-- 左侧：输入区域 -->
+            <div class="space-y-6">
+                <!-- 文本输入卡片 -->
+                <div class="bg-white rounded-2xl card-shadow p-6">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <svg class="w-5 h-5 mr-2 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                        </svg>
+                        输入内容描述
+                    </h2>
+
+                    <!-- 简短输入模式 -->
+                    <div class="mb-3">
+                        <label class="flex items-center space-x-2 text-sm text-gray-600 mb-2">
+                            <input type="checkbox" id="enhanceMode" class="rounded" checked>
+                            <span>AI增强模式（根据描述自动生成完整文案）</span>
+                        </label>
+                        <textarea id="textInput" rows="4"
+                            class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none transition"
+                            placeholder="简单描述你的想法，AI会自动生成完整文案...例如：分享三个提高工作效率的AI工具"></textarea>
+
+                        <!-- AI增强选项 -->
+                        <div id="enhanceOptions" class="mt-2 grid grid-cols-3 gap-2 text-sm">
+                            <select id="targetPlatform" class="border border-gray-200 rounded-lg px-3 py-2">
+                                <option value="抖音">抖音</option>
+                                <option value="小红书">小红书</option>
+                                <option value="B站">B站</option>
+                            </select>
+                            <select id="targetDuration" class="border border-gray-200 rounded-lg px-3 py-2">
+                                <option value="15秒">15秒</option>
+                                <option value="30秒" selected>30秒</option>
+                                <option value="60秒">60秒</option>
+                            </select>
+                            <select id="contentStyle" class="border border-gray-200 rounded-lg px-3 py-2">
+                                <option value="轻松活泼">轻松活泼</option>
+                                <option value="专业严谨">专业严谨</option>
+                                <option value="幽默风趣">幽默风趣</option>
+                            </select>
+                        </div>
+
+                        <button id="enhanceText" class="mt-2 flex items-center space-x-2 bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-600 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                            <span>AI生成文案</span>
+                        </button>
+                    </div>
+
+                    <!-- 参考图片上传 -->
+                    <div class="mb-3">
+                        <label class="text-sm text-gray-600 mb-2 block">参考图片（可选）</label>
+                        <div class="flex items-center space-x-3">
+                            <input type="file" id="imageUpload" accept="image/*" class="hidden">
+                            <button id="uploadBtn" class="flex items-center space-x-2 bg-gray-100 border border-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                </svg>
+                                <span>上传参考图</span>
+                            </button>
+                            <div id="imagePreview" class="hidden items-center space-x-2">
+                                <img id="previewImg" class="w-12 h-12 object-cover rounded-lg">
+                                <button id="removeImage" class="text-red-500 hover:text-red-700">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <p id="uploadedImageInfo" class="text-xs text-gray-500 mt-1"></p>
+                    </div>
+
+                    <textarea id="textInput" rows="6"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none transition"
+                        placeholder="输入你想要转换为视频的文本内容...例如：欢迎来到我的频道，今天分享三个实用的AI技巧"></textarea>
+
+                    <div class="mt-4 flex items-center justify-between">
+                        <div class="flex items-center space-x-4">
+                            <label class="flex items-center space-x-2">
+                                <span class="text-sm text-gray-600">分镜数量:</span>
+                                <select id="sceneCount" class="border border-gray-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-purple-500">
+                                    <option value="1">1分镜</option>
+                                    <option value="3" selected>3分镜 (推荐)</option>
+                                    <option value="5">5分镜</option>
+                                    <option value="7">7分镜</option>
+                                    <option value="10">10分镜</option>
+                                </select>
+                            </label>
+                        </div>
+                        <button id="generateScript" class="bg-gradient-to-r from-purple-500 to-indigo-500 text-white px-6 py-2 rounded-lg font-medium hover:shadow-lg transition flex items-center space-x-2">
+                            <span>生成分镜</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 操作按钮卡片 -->
+                <div id="actionButtons" class="bg-white rounded-2xl card-shadow p-6 hidden">
+                    <h2 class="text-lg font-semibold mb-4">下一步操作</h2>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button id="generateAudio" class="flex items-center justify-center space-x-2 bg-blue-500 text-white px-4 py-3 rounded-lg hover:bg-blue-600 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                            </svg>
+                            <span>生成配音</span>
+                        </button>
+                        <button id="generatePreview" class="flex items-center justify-center space-x-2 bg-green-500 text-white px-4 py-3 rounded-lg hover:bg-green-600 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                            </svg>
+                            <span>生成预览</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 状态提示 -->
+                <div id="statusMessage" class="bg-white rounded-2xl card-shadow p-6 hidden">
+                    <div class="flex items-center space-x-3">
+                        <div id="statusIcon" class="loading-spinner"></div>
+                        <div>
+                            <p id="statusText" class="font-medium">处理中...</p>
+                            <p id="statusDetail" class="text-sm text-gray-500">正在处理您的请求</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：结果展示 -->
+            <div class="space-y-6">
+                <!-- 分镜展示卡片 -->
+                <div id="scenesDisplay" class="bg-white rounded-2xl card-shadow p-6 hidden">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-semibold flex items-center">
+                            <svg class="w-5 h-5 mr-2 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path>
+                            </svg>
+                            分镜剧本
+                        </h2>
+                        <span id="sceneCountBadge" class="bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-sm font-medium">3分镜</span>
+                    </div>
+
+                    <div id="scenesList" class="space-y-3 max-h-96 overflow-y-auto">
+                        <!-- 分镜卡片将在这里动态生成 -->
+                    </div>
+                </div>
+
+                <!-- 预览区域 -->
+                <div id="previewArea" class="bg-white rounded-2xl card-shadow p-6 hidden">
+                    <h2 class="text-lg font-semibold mb-4">实时预览</h2>
+                    <div id="previewFrame" class="bg-gray-900 rounded-xl aspect-video flex items-center justify-center">
+                        <p class="text-gray-400">预览将在这里显示</p>
+                    </div>
+                </div>
+
+                <!-- 下载区域 -->
+                <div id="downloadArea" class="bg-white rounded-2xl card-shadow p-6 hidden">
+                    <h2 class="text-lg font-semibold mb-4">下载文件</h2>
+                    <button id="downloadAll" class="w-full flex items-center justify-center space-x-2 bg-gradient-to-r from-purple-500 to-indigo-500 text-white px-6 py-3 rounded-lg font-medium hover:shadow-lg transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        <span>下载所有文件</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 预览模态框 -->
+    <div id="previewModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center">
+        <div class="bg-white rounded-2xl p-4 max-w-6xl max-h-[90vh] w-full mx-4">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold">视频预览</h3>
+                <button id="closePreview" class="text-gray-500 hover:text-gray-700">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div id="previewContent" class="aspect-video bg-gray-900 rounded-xl overflow-hidden">
+                <!-- 预览内容将在这里显示 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentScriptId = null;
+        let uploadedImageId = null;
+
+        // DOM元素
+        const textInput = document.getElementById('textInput');
+        const enhanceMode = document.getElementById('enhanceMode');
+        const enhanceOptions = document.getElementById('enhanceOptions');
+        const enhanceTextBtn = document.getElementById('enhanceText');
+        const imageUpload = document.getElementById('imageUpload');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const imagePreview = document.getElementById('imagePreview');
+        const previewImg = document.getElementById('previewImg');
+        const removeImageBtn = document.getElementById('removeImage');
+        const uploadedImageInfo = document.getElementById('uploadedImageInfo');
+        const sceneCount = document.getElementById('sceneCount');
+        const generateScriptBtn = document.getElementById('generateScript');
+        const actionButtons = document.getElementById('actionButtons');
+        const scenesDisplay = document.getElementById('scenesDisplay');
+        const scenesList = document.getElementById('scenesList');
+        const statusMessage = document.getElementById('statusMessage');
+        const statusText = document.getElementById('statusText');
+        const statusDetail = document.getElementById('statusDetail');
+        const statusIcon = document.getElementById('statusIcon');
+
+        // 显示状态
+        function showStatus(message, detail = '', type = 'loading') {
+            statusMessage.classList.remove('hidden');
+            statusText.textContent = message;
+            statusDetail.textContent = detail;
+
+            if (type === 'loading') {
+                statusIcon.className = 'loading-spinner';
+                statusIcon.style.animation = 'spin 1s linear infinite';
+            } else if (type === 'success') {
+                statusIcon.className = 'text-green-500';
+                statusIcon.innerHTML = '<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+                statusIcon.style.animation = 'none';
+            } else if (type === 'error') {
+                statusIcon.className = 'text-red-500';
+                statusIcon.innerHTML = '<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>';
+                statusIcon.style.animation = 'none';
+            }
+        }
+
+        function hideStatus() {
+            statusMessage.classList.add('hidden');
+        }
+
+        // 生成分镜剧本
+        generateScriptBtn.addEventListener('click', async () => {
+            const text = textInput.value.trim();
+            if (!text) {
+                alert('请输入文本内容');
+                return;
+            }
+
+            showStatus('正在生成分镜剧本...', '智能切分文本中');
+
+            try {
+                const response = await fetch('/api/generate-script', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        text: text,
+                        sceneCount: parseInt(sceneCount.value)
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    currentScriptId = data.scriptId;
+                    displayScenes(data.script.scenes);
+                    showStatus('剧本生成成功！', `已创建 ${data.script.scenes.length} 个分镜`, 'success');
+                    actionButtons.classList.remove('hidden');
+
+                    setTimeout(hideStatus, 3000);
+                } else {
+                    showStatus('生成失败', data.error || '未知错误', 'error');
+                }
+            } catch (error) {
+                showStatus('网络错误', '请检查网络连接', 'error');
+            }
+        });
+
+        // 显示分镜列表
+        function displayScenes(scenes) {
+            scenesDisplay.classList.remove('hidden');
+            document.getElementById('sceneCountBadge').textContent = `${scenes.length}分镜`;
+            scenesList.innerHTML = '';
+
+            const roles = {
+                'opening': { label: '开场', color: 'bg-green-100 text-green-700' },
+                'content': { label: '内容', color: 'bg-blue-100 text-blue-700' },
+                'ending': { label: '结尾', color: 'bg-purple-100 text-purple-700' }
+            };
+
+            scenes.forEach((scene, index) => {
+                const roleInfo = roles[scene.role] || roles['content'];
+                const card = document.createElement('div');
+                card.className = 'scene-card bg-gray-50 rounded-xl p-4 border border-gray-100';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between mb-2">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm font-medium text-gray-500">分镜 ${index + 1}</span>
+                            <span class="text-xs px-2 py-1 rounded-full ${roleInfo.color}">${roleInfo.label}</span>
+                        </div>
+                        <span class="text-xs text-gray-400">${scene.template}</span>
+                    </div>
+                    <p class="text-sm text-gray-700 mb-1">"${scene.voiceover}"</p>
+                    <p class="text-xs text-gray-500">字幕: ${scene.subtitle}</p>
+                `;
+                scenesList.appendChild(card);
+            });
+        }
+
+        // 生成音频
+        document.getElementById('generateAudio').addEventListener('click', async () => {
+            if (!currentScriptId) return;
+
+            showStatus('正在生成TTS音频...', '可能需要几秒钟');
+
+            try {
+                const response = await fetch('/api/generate-audio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scriptId: currentScriptId })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    const successCount = data.results.filter(r => r.success).length;
+                    showStatus('音频生成完成！', `${successCount}/${data.results.length} 个分镜音频成功`, 'success');
+
+                    // 更新分镜卡片显示音频状态
+                    data.results.forEach((result, index) => {
+                        if (result.success) {
+                            const cards = scenesList.children;
+                            if (cards[index]) {
+                                const audioInfo = document.createElement('div');
+                                audioInfo.className = 'mt-2 flex items-center space-x-2 text-xs text-green-600';
+                                audioInfo.innerHTML = `
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                                    </svg>
+                                    <span>${result.duration}ms</span>
+                                    <button onclick="playAudio('${result.audioPath}')" class="ml-2 text-blue-500 hover:text-blue-700">▶ 播放</button>
+                                `;
+                                cards[index].appendChild(audioInfo);
+                            }
+                        }
+                    });
+
+                    setTimeout(hideStatus, 3000);
+                } else {
+                    showStatus('音频生成失败', data.error || '未知错误', 'error');
+                }
+            } catch (error) {
+                showStatus('网络错误', '请检查网络连接', 'error');
+            }
+        });
+
+        // 播放音频
+        function playAudio(audioPath) {
+            const audio = new Audio(audioPath);
+            audio.play();
+        }
+
+        // 生成预览
+        document.getElementById('generatePreview').addEventListener('click', async () => {
+            if (!currentScriptId) return;
+
+            showStatus('正在生成预览...', '创建预览页面中');
+
+            try {
+                const response = await fetch('/api/generate-preview', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scriptId: currentScriptId })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showStatus('预览生成成功！', '正在打开预览页面', 'success');
+
+                    // 打开预览模态框
+                    const previewModal = document.getElementById('previewModal');
+                    const previewContent = document.getElementById('previewContent');
+
+                    // 使用iframe显示预览
+                    previewContent.innerHTML = `<iframe src="${data.previewUrl}" class="w-full h-full" frameborder="0"></iframe>`;
+                    previewModal.classList.remove('hidden');
+
+                    setTimeout(hideStatus, 3000);
+                } else {
+                    showStatus('预览生成失败', data.error || '未知错误', 'error');
+                }
+            } catch (error) {
+                showStatus('网络错误', '请检查网络连接', 'error');
+            }
+        });
+
+        // 关闭预览模态框
+        document.getElementById('closePreview').addEventListener('click', () => {
+            document.getElementById('previewModal').classList.add('hidden');
+        });
+
+        // 下载所有文件
+        document.getElementById('downloadAll').addEventListener('click', () => {
+            if (currentScriptId) {
+                window.location.href = `/api/download/${currentScriptId}`;
+            }
+        });
+
+        // 示例文本
+        textInput.value = "分享三个提高工作效率的AI工具";
+
+        // AI增强模式切换
+        enhanceMode.addEventListener('change', () => {
+            enhanceOptions.style.display = enhanceMode.checked ? 'grid' : 'none';
+            enhanceTextBtn.style.display = enhanceMode.checked ? 'flex' : 'none';
+        });
+
+        // AI文本增强
+        enhanceTextBtn.addEventListener('click', async () => {
+            const text = textInput.value.trim();
+            if (!text) {
+                alert('请输入内容描述');
+                return;
+            }
+
+            showStatus('正在生成文案...', 'AI正在为你创作完整内容');
+
+            try {
+                const response = await fetch('/api/enhance-text', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        text: text,
+                        targetDuration: document.getElementById('targetDuration').value,
+                        style: document.getElementById('contentStyle').value,
+                        platform: document.getElementById('targetPlatform').value
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    textInput.value = data.enhanced_text;
+                    showStatus('文案生成成功！', `已生成 ${data.word_count} 字，预计 ${data.estimated_duration}`, 'success');
+
+                    setTimeout(hideStatus, 3000);
+                } else {
+                    showStatus('文案生成失败', data.error || '未知错误', 'error');
+                }
+            } catch (error) {
+                showStatus('网络错误', '请检查网络连接', 'error');
+            }
+        });
+
+        // 图片上传
+        uploadBtn.addEventListener('click', () => {
+            imageUpload.click();
+        });
+
+        imageUpload.addEventListener('change', async () => {
+            const file = imageUpload.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            showStatus('正在上传图片...', '上传中');
+
+            try {
+                const response = await fetch('/api/upload-image', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    uploadedImageId = data.imageId;
+                    previewImg.src = data.imageUrl;
+                    imagePreview.classList.remove('hidden');
+                    imagePreview.classList.add('flex');
+                    uploadedImageInfo.textContent = `已上传: ${data.filename} (${data.analysis.width}x${data.analysis.height})`;
+                    showStatus('图片上传成功', '', 'success');
+                    setTimeout(hideStatus, 2000);
+                } else {
+                    showStatus('图片上传失败', data.error || '未知错误', 'error');
+                }
+            } catch (error) {
+                showStatus('网络错误', '请检查网络连接', 'error');
+            }
+        });
+
+        // 移除图片
+        removeImageBtn.addEventListener('click', () => {
+            uploadedImageId = null;
+            imagePreview.classList.add('hidden');
+            imagePreview.classList.remove('flex');
+            uploadedImageInfo.textContent = '';
+            imageUpload.value = '';
+        });
+
+        // 生成分镜剧本（更新以包含图片信息）
+        generateScriptBtn.addEventListener('click', async () => {
+            const text = textInput.value.trim();
+            if (!text) {
+                alert('请输入文本内容');
+                return;
+            }
+
+            showStatus('正在生成分镜剧本...', '智能切分文本中');
+
+            try {
+                const requestData = {
+                    text: text,
+                    sceneCount: parseInt(sceneCount.value)
+                };
+
+                // 如果有上传的图片，添加到请求中
+                if (uploadedImageId) {
+                    requestData.imageId = uploadedImageId;
+                }
+
+                const response = await fetch('/api/generate-script', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    currentScriptId = data.scriptId;
+                    displayScenes(data.script.scenes);
+                    showStatus('剧本生成成功！', `已创建 ${data.script.scenes.length} 个分镜`, 'success');
+                    actionButtons.classList.remove('hidden');
+
+                    setTimeout(hideStatus, 3000);
+                } else {
+                    showStatus('生成失败', data.error || '未知错误', 'error');
+                }
+            } catch (error) {
+                showStatus('网络错误', '请检查网络连接', 'error');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+MIT License
+
+Copyright (c) 2026 SmartDeck Contributors (智能演示助手)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+归署致谢 / Acknowledgments
+
+本技能的架构思想借鉴了以下 MIT 项目（可自由 fork/适配）：
+- ppt-master (MIT) by Hugo He — SVG→PPTX 后处理、spec_lock 内容锁思想
+- frontend-slides (MIT) by @zarazhangrui — PPT→Web 提取、渐进式加载
+- html-ppt-skill (MIT) by lewis — token 驱动 CSS、iframe 隔离预览
+- beautiful-html-templates (MIT) by @zarazhangrui — 模板库组织方式
+
+以下项目的"架构思路"被学习，但其成品资产未直接复用（license 不兼容）：
+- guizang-ppt-skill (AGPL-3.0) — 严约束 + Lint 校验思想
+- GordenPPTSkill (非商业) — 出框检测、字号一致校验思想
+
+本技能内置的所有 PPTX/HTML 模板均为自制或来自 CC0/免费可商用源，不包含上述
+非 MIT 项目的任何成品资产。

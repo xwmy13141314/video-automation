@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Studio — 确定性视频生成</title>
+<style>
+  :root {
+    --bg: #F7F8FA; --panel: #FFFFFF; --ink: #1A2233; --ink-soft: #6B7280;
+    --accent: #2B6CB0; --accent-soft: #E3EEF9; --border: #E5E7EB;
+    --ok: #16A34A; --warn: #D97706; --err: #DC2626;
+    --radius: 14px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Hiragino Sans GB", -apple-system, sans-serif;
+    background: var(--bg); color: var(--ink); min-height: 100vh;
+  }
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 14px 28px; display: flex; align-items: center; gap: 14px;
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 18px; font-weight: 700; }
+  header .logo {
+    width: 32px; height: 32px; border-radius: 9px; background: var(--accent);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 15px;
+  }
+  header .spacer { flex: 1; }
+  .btn {
+    border: none; border-radius: 10px; padding: 9px 18px; font-size: 14px;
+    font-weight: 600; cursor: pointer; transition: .15s;
+    background: var(--accent); color: #fff;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.ghost { background: var(--accent-soft); color: var(--accent); }
+  .btn.small { padding: 5px 12px; font-size: 13px; border-radius: 8px; }
+  main { max-width: 1060px; margin: 0 auto; padding: 28px 20px 80px; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px; margin-bottom: 20px;
+  }
+  .card h2 { font-size: 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .step {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
+    color: #fff; font-size: 12px; display: inline-flex; align-items: center;
+    justify-content: center;
+  }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin: 14px 0 6px; }
+  textarea, input[type=text], select {
+    width: 100%; border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; font-size: 14px; font-family: inherit; background: #fff; color: var(--ink);
+  }
+  textarea { resize: vertical; min-height: 140px; line-height: 1.7; }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .row { display: flex; gap: 16px; }
+  .row > * { flex: 1; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--border);
+    background: #fff; font-size: 13px; cursor: pointer; font-weight: 500;
+  }
+  .chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+  /* 分镜卡片 */
+  .scene {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); margin-bottom: 14px; overflow: hidden;
+  }
+  .scene-head {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+    background: #FAFBFC; border-bottom: 1px solid var(--border); font-size: 13px;
+  }
+  .scene-head .num {
+    width: 24px; height: 24px; border-radius: 7px; background: var(--accent);
+    color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700;
+  }
+  .scene-head .dur { color: var(--ink-soft); margin-left: auto; font-variant-numeric: tabular-nums; }
+  .scene-body { display: flex; gap: 0; }
+  .scene-form { flex: 1.4; padding: 14px 16px; }
+  .scene-form label { margin: 10px 0 4px; }
+  .scene-form input, .scene-form select { font-size: 13px; padding: 8px 10px; }
+  .scene-preview {
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
+    background: repeating-conic-gradient(#f0f0f0 0 25%, #fafafa 0 50%) 0 0/16px 16px;
+    position: relative;
+  }
+  .stage-wrap { position: relative; overflow: hidden; }
+  .stage-wrap iframe {
+    position: absolute; top: 0; left: 0; transform-origin: top left; border: none;
+    width: 1920px; height: 1080px; pointer-events: none;
+  }
+  .play-overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.15); cursor: pointer; z-index: 2;
+  }
+  .play-overlay .circle {
+    width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.92);
+    box-shadow: 0 2px 10px rgba(0,0,0,.18); display: flex; align-items: center; justify-content: center;
+    font-size: 17px; color: var(--accent);
+  }
+
+  .hint { font-size: 12.5px; color: var(--ink-soft); margin-top: 6px; }
+  .status-bar {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    border-radius: 10px; font-size: 13.5px; font-weight: 500;
+  }
+  .status-bar.ok { background: #F0FDF4; color: var(--ok); }
+  .status-bar.info { background: var(--accent-soft); color: var(--accent); }
+  .status-bar.err { background: #FEF2F2; color: var(--err); }
+  .progress-track {
+    height: 8px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 8px;
+  }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
+  .hidden { display: none !important; }
+  video { width: 100%; border-radius: 12px; background: #000; margin-top: 12px; }
+  a.download-link {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 12px;
+    color: var(--accent); font-weight: 600; text-decoration: none; font-size: 14px;
+  }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 10px 20px; border-radius: 10px;
+    font-size: 13.5px; opacity: 0; transition: .25s; pointer-events: none; z-index: 99;
+  }
+  .toast.show { opacity: .95; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">▶</div>
+  <h1>Video Studio</h1>
+  <span class="hint">确定性视频生成 · 文案 → 分镜 → 配音 → 预览 → MP4</span>
+  <div class="spacer"></div>
+  <button class="btn ghost" onclick="location.reload()">新建项目</button>
+</header>
+
+<main>
+  <!-- Step 1: 创建 -->
+  <div id="step-create">
+    <div class="card">
+      <h2><span class="step">1</span>输入文案，生成分镜</h2>
+      <label>项目标题</label>
+      <input type="text" id="f-title" placeholder="例如：产品介绍短视频">
+      <label>视频文案（配音原文）</label>
+      <textarea id="f-text" placeholder="粘贴你的文案。将自动切分为分镜：每镜一个画面 + 一段配音。&#10;&#10;例如：&#10;每天一杯咖啡，是都市人的仪式感。但你知道吗？全球每天要喝掉22亿杯咖啡。其中超过60%的咖啡渣被直接丢弃。这些咖啡渣经过处理，可以变成天然的除味剂和肥料。让每一杯咖啡，都对地球更友好。"></textarea>
+      <div class="row" style="margin-top:4px">
+        <div>
+          <label>画面主题</label>
+          <div class="chips" id="f-theme"></div>
+        </div>
+        <div>
+          <label>画幅</label>
+          <div class="chips" id="f-aspect"></div>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>配音声音</label>
+          <select id="f-voice"></select>
+        </div>
+        <div>
+          <label>分镜数（留空自动）</label>
+          <input type="text" id="f-scenes" placeholder="自动" style="width:100%">
+        </div>
+        <div>
+          <label>分镜方式</label>
+          <select id="f-llm">
+            <option value="rule">规则分镜（离线）</option>
+            <option value="llm">AI 分镜（需配置 API）</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:20px; display:flex; gap:10px">
+        <button class="btn" id="btn-create" onclick="createProject()">✦ 生成分镜</button>
+      </div>
+      <div id="create-status"></div>
+    </div>
+  </div>
+
+  <!-- Step 2: 编辑分镜 -->
+  <div id="step-edit" class="hidden">
+    <div class="card">
+      <h2><span class="step">2</span>编辑分镜 <span class="hint" id="proj-meta" style="font-weight:400"></span></h2>
+      <div id="scenes"></div>
+      <div style="display:flex; gap:10px; margin-top:6px; flex-wrap:wrap">
+        <button class="btn ghost" onclick="saveProject()">保存修改</button>
+        <button class="btn ghost" id="btn-addscene" onclick="addScene()">+ 添加分镜</button>
+        <button class="btn" id="btn-tts" onclick="genTTS()">🎙 生成全部配音</button>
+        <button class="btn" id="btn-render" onclick="startRender()" disabled>🎬 渲染 MP4</button>
+      </div>
+      <div id="edit-status"></div>
+    </div>
+
+    <!-- Step 3: 渲染 -->
+    <div class="card hidden" id="step-render-card">
+      <h2><span class="step">3</span>渲染输出</h2>
+      <div id="render-status"></div>
+      <div class="progress-track hidden" id="render-track"><div class="progress-fill" id="render-fill" style="width:0%"></div></div>
+      <div id="render-result" class="hidden">
+        <video id="result-video" controls></video>
+        <a class="download-link" id="download-link" href="#">⬇ 下载 MP4</a>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+let META = null, project = null;
+const $ = id => document.getElementById(id);
+
+function toast(msg, ms = 2600) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), ms);
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    headers: { "Content-Type": "application/json" }, ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+
+// ---------- 初始化 ----------
+(async function init() {
+  META = await api("/api/meta");
+  $("f-theme").innerHTML = Object.entries(META.themes).map(([k, v]) =>
+    `<div class="chip ${k === "clean-light" ? "active" : ""}" data-v="${k}" onclick="pick(this)">${v}</div>`).join("");
+  $("f-aspect").innerHTML = [["16:9", "横屏 16:9"], ["9:16", "竖屏 9:16"]].map(([k, v]) =>
+    `<div class="chip ${k === "16:9" ? "active" : ""}" data-v="${k}" onclick="pick(this)">${v}</div>`).join("");
+  $("f-voice").innerHTML = Object.entries(META.voices).map(([k, v]) =>
+    `<option value="${v}">${k}</option>`).join("");
+})();
+function pick(el) {
+  [...el.parentNode.children].forEach(c => c.classList.remove("active"));
+  el.classList.add("active");
+}
+const picked = containerId => $(containerId).querySelector(".active")?.dataset.v;
+
+// ---------- 创建项目 ----------
+async function createProject() {
+  const text = $("f-text").value.trim();
+  if (!text) return toast("请输入文案");
+  $("btn-create").disabled = true;
+  $("create-status").innerHTML = `<div class="status-bar info">分镜生成中…</div>`;
+  try {
+    const scenes = $("f-scenes").value.trim();
+    project = await api("/api/projects", { method: "POST", body: {
+      title: $("f-title").value.trim() || "未命名项目",
+      text, theme: picked("f-theme"), aspect: picked("f-aspect"),
+      voice: $("f-voice").value,
+      target_scenes: scenes ? parseInt(scenes) : null,
+      use_llm: $("f-llm").value === "llm",
+    }});
+    $("create-status").innerHTML = "";
+    showEditor();
+  } catch (e) {
+    $("create-status").innerHTML = `<div class="status-bar err">${e.message}</div>`;
+  }
+  $("btn-create").disabled = false;
+}
+
+// ---------- 编辑器 ----------
+function showEditor() {
+  $("step-create").classList.add("hidden");
+  $("step-edit").classList.remove("hidden");
+  const hasAudio = project.scenes.every(s => s.audio_path);
+  $("proj-meta").textContent = `${project.scenes.length} 个分镜 · ${project.aspect}`;
+  renderScenes();
+  refreshRenderBtn();
+  if (project.status === "done" && project.output_path) showResult();
+}
+
+function renderScenes() {
+  $("scenes").innerHTML = project.scenes.map((s, i) => `
+    <div class="scene" data-sid="${s.id}">
+      <div class="scene-head">
+        <span class="num">${i + 1}</span>
+        <span style="font-weight:600">${esc(s.headline || "（无标题）")}</span>
+        <span class="dur">${s.audio_duration ? s.audio_duration.toFixed(1) + "s" : "未配音"}</span>
+        <button class="btn small ghost" onclick="moveScene(${i},-1)" title="上移">↑</button>
+        <button class="btn small ghost" onclick="moveScene(${i},1)" title="下移">↓</button>
+        <button class="btn small ghost" style="color:var(--err)" onclick="delScene(${i})">删除</button>
+      </div>
+      <div class="scene-body">
+        <div class="scene-form">
+          <label>画面布局</label>
+          <select onchange="upd(${i},'layout',this.value)">
+            ${Object.entries(META.layouts).map(([k, v]) =>
+              `<option value="${k}" ${s.layout === k ? "selected" : ""}>${v}</option>`).join("")}
+          </select>
+          <label>画面主标题</label>
+          <input type="text" value="${esc(s.headline)}" oninput="upd(${i},'headline',this.value)" placeholder="≤12字">
+          <label>画面副文</label>
+          <input type="text" value="${esc(s.body)}" oninput="upd(${i},'body',this.value)" placeholder="可选">
+          <label>强调数字/词（stat-highlight 布局用）</label>
+          <input type="text" value="${esc(s.highlight)}" oninput="upd(${i},'highlight',this.value)" placeholder="如 60% / 3倍">
+          <label>配音文案</label>
+          <textarea style="min-height:64px" oninput="upd(${i},'narration',this.value)">${esc(s.narration)}</textarea>
+          <div style="margin-top:10px; display:flex; gap:8px">
+            <button class="btn small ghost" onclick="genSceneTts(${i})" ${project.status==='draft'?'':''}>🎙 此镜配音</button>
+          </div>
+        </div>
+        <div class="scene-preview">
+          <div class="stage-wrap" id="pw-${s.id}" style="width:100%;aspect-ratio:${project.aspect.replace(':','/')}"></div>
+        </div>
+      </div>
+    </div>`).join("");
+  project.scenes.forEach((s, i) => mountPreview(s, i));
+}
+
+function esc(s) { return (s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;"); }
+function upd(i, k, v) {
+  project.scenes[i][k] = v;
+  if (["headline", "body", "highlight", "layout"].includes(k)) debouncePreview(project.scenes[i]);
+}
+
+function mountPreview(scene) {
+  const wrap = $("pw-" + scene.id);
+  if (!wrap) return;
+  const iframe = document.createElement("iframe");
+  iframe.loading = "lazy";
+  wrap.appendChild(iframe);
+  wrap.insertAdjacentHTML("beforeend",
+    `<div class="play-overlay" onclick="playScene('${scene.id}', this)"><div class="circle">▶</div></div>`);
+  iframe.onload = () => fitStage(wrap, iframe);
+  iframe.src = `/api/projects/${project.id}/preview/${scene.id}`;
+  window.addEventListener("resize", () => fitStage(wrap, iframe));
+}
+function fitStage(wrap, iframe) {
+  const scale = wrap.clientWidth / 1920 * (project.aspect === "9:16" ? 1080 / 1920 : 1);
+  iframe.style.transform = `scale(${scale})`;
+  // 竖屏时 stage 是 1080x1920
+  const base = project.aspect === "9:16" ? 1080 : 1920;
+  iframe.style.width = base + "px";
+  iframe.style.height = (project.aspect === "9:16" ? 1920 : 1080) + "px";
+  iframe.style.transform = `scale(${wrap.clientWidth / base})`;
+}
+const previewTimers = {};
+function debouncePreview(scene) {
+  clearTimeout(previewTimers[scene.id]);
+  previewTimers[scene.id] = setTimeout(() => {
+    const wrap = $("pw-" + scene.id);
+    if (!wrap) return;
+    const iframe = wrap.querySelector("iframe");
+    iframe.src = iframe.src;
+  }, 600);
+}
+function playScene(sid, overlay) {
+  const wrap = $("pw-" + sid);
+  const iframe = wrap.querySelector("iframe");
+  iframe.contentWindow?.playPreview?.();
+}
+
+function moveScene(i, d) {
+  const j = i + d;
+  if (j < 0 || j >= project.scenes.length) return;
+  [project.scenes[i], project.scenes[j]] = [project.scenes[j], project.scenes[i]];
+  saveProject(true);
+}
+function delScene(i) {
+  if (!confirm("删除该分镜？")) return;
+  project.scenes.splice(i, 1);
+  saveProject(true);
+}
+function addScene() {
+  project.scenes.push({
+    id: Math.random().toString(16).slice(2, 10),
+    layout: "hero-center", headline: "新分镜", body: "", highlight: "",
+    narration: "新的配音内容。",
+  });
+  saveProject(true);
+}
+
+async function saveProject(silent) {
+  try {
+    project = await api(`/api/projects/${project.id}`, { method: "PUT", body: project });
+    if (!silent) toast("已保存");
+    renderScenes(); refreshRenderBtn();
+  } catch (e) { toast("保存失败：" + e.message); }
+}
+
+async function genSceneTts(i) {
+  toast(`正在为分镜 ${i + 1} 配音…`);
+  await saveProject(true);
+  try {
+    const r = await api(`/api/projects/${project.id}/tts/${project.scenes[i].id}`, { method: "POST" });
+    toast(`配音完成，时长 ${r.duration}s`);
+    project = await api(`/api/projects/${project.id}`);
+    renderScenes(); refreshRenderBtn();
+  } catch (e) { toast("配音失败：" + e.message); }
+}
+
+async function genTTS() {
+  $("btn-tts").disabled = true;
+  $("edit-status").innerHTML = `<div class="status-bar info">配音生成中（Edge TTS 在线合成，稍候）…</div>`;
+  try {
+    await saveProject(true);
+    const r = await api(`/api/projects/${project.id}/tts`, { method: "POST" });
+    project = await api(`/api/projects/${project.id}`);
+    $("edit-status").innerHTML = `<div class="status-bar ok">全部配音完成 · 总时长 ${r.duration}s</div>`;
+    renderScenes(); refreshRenderBtn();
+  } catch (e) {
+    $("edit-status").innerHTML = `<div class="status-bar err">配音失败：${e.message}</div>`;
+  }
+  $("btn-tts").disabled = false;
+}
+function refreshRenderBtn() {
+  $("btn-render").disabled = !project.scenes.every(s => s.audio_path);
+}
+
+// ---------- 渲染 ----------
+let renderTimer = null;
+async function startRender() {
+  await saveProject(true);
+  try {
+    await api(`/api/projects/${project.id}/render`, { method: "POST" });
+    $("step-render-card").classList.remove("hidden");
+    $("render-track").classList.remove("hidden");
+    $("render-result").classList.add("hidden");
+    pollRender();
+  } catch (e) { toast("渲染启动失败：" + e.message); }
+}
+function pollRender() {
+  clearInterval(renderTimer);
+  renderTimer = setInterval(async () => {
+    const st = await api(`/api/projects/${project.id}/render/status`);
+    $("render-status").innerHTML = `<div class="status-bar info">${st.message || st.status}</div>`;
+    $("render-fill").style.width = (st.progress || 0) + "%";
+    if (st.status === "done") {
+      clearInterval(renderTimer);
+      showResult();
+    } else if (st.status === "error") {
+      clearInterval(renderTimer);
+      $("render-status").innerHTML = `<div class="status-bar err">渲染失败：${st.message}</div>`;
+    }
+  }, 1200);
+}
+function showResult() {
+  $("step-render-card").classList.remove("hidden");
+  $("render-status").innerHTML = `<div class="status-bar ok">渲染完成 ✅</div>`;
+  $("render-fill").style.width = "100%";
+  $("render-result").classList.remove("hidden");
+  const url = `/api/projects/${project.id}/download`;
+  $("result-video").src = url;
+  $("download-link").href = url;
+}
+</script>
+</body>
+</html>

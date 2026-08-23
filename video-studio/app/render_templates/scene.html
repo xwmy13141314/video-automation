@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>{{ scene.headline }}</title>
+{% if gsap_inline %}
+<script>{{ gsap_inline | safe }}</script>
+{% else %}
+<script src="{{ static_base }}/gsap.min.js"></script>
+{% endif %}
+<style>
+  :root {
+    --bg: {{ theme.bg }};
+    --bg-accent: {{ theme.bg_accent }};
+    --ink: {{ theme.ink }};
+    --ink-soft: {{ theme.ink_soft }};
+    --accent: {{ theme.accent }};
+    --accent-soft: {{ theme.accent_soft }};
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  body {
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  #stage {
+    position: relative;
+    width: {{ width }}px;
+    height: {{ height }}px;
+    overflow: hidden;
+    background: var(--bg);
+    transform-origin: top left;
+  }
+
+  /* ---------- 装饰背景 ---------- */
+  .deco { position: absolute; border-radius: 50%; pointer-events: none; }
+  .deco-a { width: 46vmin; height: 46vmin; right: -12vmin; top: -14vmin;
+            background: var(--accent-soft); opacity: .8; }
+  .deco-b { width: 30vmin; height: 30vmin; left: -10vmin; bottom: -8vmin;
+            background: var(--bg-accent); }
+  .deco-dot { width: 2.2vmin; height: 2.2vmin; border-radius: 50%;
+              background: var(--accent); opacity: .35; }
+
+  /* ---------- 通用文本 ---------- */
+  .kicker {
+    display: inline-block; font-size: 3vmin; font-weight: 600; letter-spacing: .35em;
+    color: var(--accent); background: var(--accent-soft);
+    padding: 1vmin 2.4vmin 1vmin 2.8vmin; border-radius: 999px;
+  }
+  .headline { font-weight: 800; line-height: 1.28; letter-spacing: .02em; }
+  .body { color: var(--ink-soft); line-height: 1.75; font-weight: 400; }
+
+  /* ---------- hero-center ---------- */
+  .hero-center { display: flex; flex-direction: column; justify-content: center;
+                 align-items: center; height: 100%; padding: 0 10vmin; text-align: center; }
+  .hero-center .kicker { margin-bottom: 4vmin; }
+  .hero-center .headline { font-size: 9vmin; }
+  .hero-center .body { font-size: 4vmin; margin-top: 4.5vmin; max-width: 70%; }
+  .hero-center .rule { width: 12vmin; height: .8vmin; background: var(--accent);
+                       border-radius: 999px; margin-top: 5vmin; }
+
+  /* ---------- split-content ---------- */
+  .split-content { display: flex; align-items: center; height: 100%; padding: 0 9vmin; gap: 7vmin; }
+  .split-content .left { flex: 1.25; }
+  .split-content .kicker { margin-bottom: 3.5vmin; }
+  .split-content .headline { font-size: 7vmin; }
+  .split-content .body { font-size: 3.6vmin; margin-top: 3.5vmin; }
+  .split-content .right {
+    flex: 1; aspect-ratio: 1; background: var(--bg-accent); border-radius: 5vmin;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16vmin; font-weight: 800; color: var(--accent);
+    border: .6vmin solid var(--accent-soft);
+  }
+
+  /* ---------- stat-highlight ---------- */
+  .stat-highlight { display: flex; flex-direction: column; justify-content: center;
+                    align-items: center; height: 100%; text-align: center; padding: 0 8vmin; }
+  .stat-highlight .kicker { margin-bottom: 3vmin; }
+  .stat-highlight .stat {
+    font-size: 22vmin; font-weight: 800; color: var(--accent);
+    line-height: 1.05; letter-spacing: -0.01em;
+  }
+  .stat-highlight .stat-unit { font-size: 7vmin; font-weight: 700; color: var(--ink); margin-left: 1.5vmin; }
+  .stat-highlight .headline { font-size: 6vmin; margin-top: 3.5vmin; }
+  .stat-highlight .body { font-size: 3.6vmin; margin-top: 3vmin; max-width: 72%; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="deco deco-a" data-anim="deco"></div>
+  <div class="deco deco-b" data-anim="deco"></div>
+
+  {% if scene.layout == "hero-center" %}
+  <section class="hero-center">
+    <span class="kicker" data-anim="kicker">{{ kicker }}</span>
+    <h1 class="headline" data-anim="headline">{{ scene.headline }}</h1>
+    {% if scene.body %}<p class="body" data-anim="body">{{ scene.body }}</p>{% endif %}
+    <div class="rule" data-anim="rule"></div>
+  </section>
+
+  {% elif scene.layout == "stat-highlight" %}
+  <section class="stat-highlight">
+    <span class="kicker" data-anim="kicker">{{ kicker }}</span>
+    <div class="stat" data-anim="stat">{{ stat.value }}{% if stat.unit %}<span class="stat-unit">{{ stat.unit }}</span>{% endif %}</div>
+    <h1 class="headline" data-anim="headline">{{ scene.headline }}</h1>
+    {% if scene.body %}<p class="body" data-anim="body">{{ scene.body }}</p>{% endif %}
+  </section>
+
+  {% else %}
+  <section class="split-content">
+    <div class="left">
+      <span class="kicker" data-anim="kicker">{{ kicker }}</span>
+      <h1 class="headline" data-anim="headline">{{ scene.headline }}</h1>
+      {% if scene.body %}<p class="body" data-anim="body">{{ scene.body }}</p>{% endif %}
+    </div>
+    <div class="right" data-anim="card">{{ card_glyph }}</div>
+  </section>
+  {% endif %}
+</div>
+
+<script>
+  // ===== 确定性渲染契约 =====
+  // 1. 动画总时长 === 音频时长（AUDIO_DURATION），由后端注入
+  // 2. 渲染模式通过 window.seekTo(t) 精确seek，无随机、无实时依赖
+  const SCENE = {{ scene_json | safe }};
+  const DURATION = {{ duration }};
+  const MODE = "{{ mode }}";
+
+  window.READY = false;
+
+  // ---------- 构建时间轴 ----------
+  const tl = gsap.timeline({ paused: MODE === "render" });
+  const enter = Math.min(DURATION * 0.22, 1.1);   // 入场动画预算
+  const settle = 0.45;
+
+  // 背景：轻微漂移，贯穿全场（确定性：固定ease）
+  tl.fromTo("[data-anim=deco]", { scale: 0.85, opacity: 0 }, 
+            { scale: 1, opacity: 1, duration: enter, ease: "power2.out", stagger: 0.12 }, 0);
+  tl.to(".deco-a", { x: "-3vmin", y: "2vmin", duration: DURATION, ease: "none" }, 0);
+
+  // kicker 徽标
+  tl.fromTo("[data-anim=kicker]",
+    { y: 24, opacity: 0 },
+    { y: 0, opacity: 1, duration: enter * .6, ease: "back.out(1.6)" }, 0.05);
+
+  // 主标题：逐词上浮
+  const headline = document.querySelector("[data-anim=headline]");
+  if (headline) {
+    const words = headline.textContent.trim().split("");
+    headline.innerHTML = words.map(w =>
+      `<span style="display:inline-block;white-space:pre">${w === " " ? "&nbsp;" : w}</span>`).join("");
+    tl.fromTo(headline.querySelectorAll("span"),
+      { yPercent: 105, opacity: 0 },
+      { yPercent: 0, opacity: 1, duration: enter, ease: "power3.out", stagger: Math.min(0.045, enter / (words.length + 4)) },
+      0.12);
+  }
+
+  // 正文
+  tl.fromTo("[data-anim=body]",
+    { y: 26, opacity: 0 },
+    { y: 0, opacity: 1, duration: enter, ease: "power2.out" }, 0.12 + enter * 0.45);
+
+  // 分隔线（hero-center）
+  tl.fromTo("[data-anim=rule]",
+    { scaleX: 0 },
+    { scaleX: 1, duration: enter * .8, ease: "power2.inOut", transformOrigin: "center" },
+    0.12 + enter * 0.6);
+
+  // 大数字：放大定场
+  tl.fromTo("[data-anim=stat]",
+    { scale: 0.6, opacity: 0 },
+    { scale: 1, opacity: 1, duration: enter * 1.15, ease: "back.out(1.4)" }, 0.1);
+  tl.to("[data-anim=stat]",
+    { scale: 1.03, duration: Math.max(DURATION - enter * 1.3, 0.3), ease: "sine.inOut" },
+    enter * 1.2);
+
+  // 右侧卡片（split-content）
+  tl.fromTo("[data-anim=card]",
+    { x: 90, opacity: 0, rotate: 6 },
+    { x: 0, opacity: 1, rotate: 0, duration: enter * 1.1, ease: "power3.out" }, 0.15);
+  tl.to("[data-anim=card]",
+    { y: "-1.2vmin", duration: Math.max(DURATION - enter * 1.4, 0.3), ease: "sine.inOut" },
+    enter * 1.25);
+
+  // 硬约束：时间轴总长 === 音频时长
+  tl.totalDuration(DURATION);
+
+  // ---------- 模式分发 ----------
+  window.seekTo = function (t) {
+    tl.pause(Math.max(0, Math.min(t, DURATION)));
+  };
+  window.getDuration = () => DURATION;
+
+  if (MODE === "preview") {
+    const audio = new Audio(SCENE.audio_url || "");
+    let played = false;
+    window.playPreview = function () {
+      if (played) { window.seekTo(0); }
+      played = true;
+      tl.restart(true);
+      if (SCENE.audio_url) { audio.currentTime = 0; audio.play().catch(() => {}); }
+    };
+    window.stopPreview = function () {
+      tl.pause(0);
+      audio.pause();
+    };
+  }
+
+  window.READY = true;
+</script>
+</body>
+</html>
