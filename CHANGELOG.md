@@ -4,6 +4,62 @@
 
 ---
 
+## [v0.3.0] — 2026-08-30
+
+### 场景参考图功能（用户自备图片素材）
+
+用户可为任意分镜上传参考图（jpg/png/webp ≤10MB），图片自动按布局出现在画面中，与文字动效、配音协同呈现。
+
+#### 新增
+
+- **数据模型**（`app/core/models.py`）
+  - `Scene` 新增 3 个可选字段：`image_path` / `image_mode` / `image_fit`，Pydantic 自动兼容旧项目
+- **上传 API**（`app/main.py`）
+  - `POST /api/projects/{pid}/scenes/{sid}/image`（multipart 上传）
+  - `DELETE /api/projects/{pid}/scenes/{sid}/image`
+  - `GET /api/projects/{pid}/images/{fname}`（静态服务）
+- **图片规范化**（`app/core/projects.py`）
+  - Pillow 统一转存 jpg，去 EXIF 旋转，限制最长边 2048，JPEG quality=90 — 消除旋转不确定性
+  - 文件名固定为 `{sid}.jpg`，同名覆盖即换图
+- **场景模板**（`app/render_templates/scene.html`）
+  - 新增 `.bg-image` / `.bg-veil` / `.img-card` 三套样式
+  - 新增 z-index 层级：背景图 0 < 遮罩 1 < 装饰 2 < 内容 3
+  - GSAP 动画：Ken Burns 缓慢推近（scale 1.0→1.05/1.06，确定性 `power1.inOut`）
+  - READY 标志改为等待所有 `<img>` 加载完成（含 4s 兜底防阻塞）
+- **渲染管线**（`app/core/renderer.py`）
+  - `render_scene_html()` 新增 `image_url` 参数
+  - 渲染模式注入本地绝对路径（`file://` 页面直接加载，无网络依赖）
+  - 预览模式注入 HTTP URL
+- **Web UI**（`web/index.html`）
+  - 分镜卡片新增「参考图」槽位：未上传显示虚线框，已上传显示缩略图+替换/删除按钮
+  - 已上传图片显示两个下拉：「图片呈现」（自动/卡片位/全屏背景）、「填充方式」（cover/contain）
+
+#### 图片呈现规则（自动模式）
+
+| 布局 | 图片位置 | 遮罩强度 |
+|------|---------|---------|
+| `split-content` | 右侧卡片位（替换原文字卡） | 无（图片即卡片） |
+| `hero-center` | 全屏背景层 | 0.42（轻遮罩） |
+| `stat-highlight` | 全屏背景层 | 0.62（较重遮罩，保证大数字可读） |
+
+#### 设计决策
+
+- **Ken Burns 缓慢推近**默认开启（scale 1.0→1.05/1.06，power1.inOut，时长=音频时长）
+- **图片不影响配音**：换图只需重新渲染，无需重新 TTS
+- **确定性不受影响**：图片本地化、去 EXIF、固定文件名、确定性缓动
+
+#### 验证
+
+- E2E 测试脚本：`image_e2e_test.py`
+- 验证案例：split-content 卡片位（1200x1200 橙色测试图）+ hero-center 全屏背景（1600x900 蓝色测试图）
+- 输出：16.6s MP4，画面中图片完整呈现、文字清晰可读
+
+#### 依赖
+
+- 新增 `pillow>=10.0`、`python-multipart>=0.0.9`（已写入 `requirements.txt`）
+
+---
+
 ## [v0.2.0] — 2026-08-23
 
 ### Kokoro 本地 TTS 集成（v0.2 目标达成）

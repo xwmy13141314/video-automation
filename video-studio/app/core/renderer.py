@@ -45,14 +45,22 @@ def parse_stat(highlight: str) -> dict:
 
 
 def render_scene_html(project: Project, scene: Scene, index: int, mode: str,
-                      audio_url: str = "", static_base: str = "") -> str:
+                      audio_url: str = "", static_base: str = "",
+                      image_url: str = "") -> str:
     """生成场景 HTML（预览与渲染共用同一模板，保证所见即所得）
     static_base: 预览模式留空（由 FastAPI 提供静态资源）；渲染模式传 http://127.0.0.1:8765
+    image_url:   预览传 HTTP URL；渲染传本地绝对路径（file:// 页面可直接加载）
     """
     w, h = RESOLUTIONS[project.aspect]
     theme = THEMES.get(project.theme, THEMES["clean-light"])
     glyph = scene.highlight or (scene.headline[:1] if scene.headline else "◆")
     duration = scene.audio_duration or 5.0
+
+    # 参考图有效呈现模式：卡片位仅用于 split-content，其余布局一律背景层
+    if scene.image_path and scene.image_mode != "background":
+        image_mode_eff = "card" if scene.layout == "split-content" else "background"
+    else:
+        image_mode_eff = "background" if scene.image_path else ""
 
     import json
     scene_json = json.dumps({
@@ -62,6 +70,9 @@ def render_scene_html(project: Project, scene: Scene, index: int, mode: str,
         "highlight": scene.highlight,
         "duration": duration,
         "audio_url": audio_url,
+        "image_url": image_url if scene.image_path else "",
+        "image_mode": image_mode_eff,
+        "image_fit": scene.image_fit,
     }, ensure_ascii=False)
 
     tpl = _jinja.get_template("scene.html")
@@ -77,6 +88,10 @@ def render_scene_html(project: Project, scene: Scene, index: int, mode: str,
         kicker=f"{index + 1:02d} / {len(project.scenes):02d}",
         stat=parse_stat(scene.highlight),
         card_glyph=glyph[:2],
+        image_url=image_url if scene.image_path else "",
+        image_mode=image_mode_eff,
+        image_fit=scene.image_fit or "cover",
+        has_image=bool(scene.image_path),
     )
 
 
@@ -106,8 +121,12 @@ async def capture_frames(project: Project, workdir: Path, on_progress=None) -> l
 
         total_scenes = len(project.scenes)
         for si, scene in enumerate(project.scenes):
+            image_url = ""
+            if scene.image_path:
+                image_url = str((workdir / "images" / scene.image_path).resolve())
             html = render_scene_html(project, scene, si, mode="render",
-                                     static_base="http://127.0.0.1:8765")
+                                     static_base="http://127.0.0.1:8765",
+                                     image_url=image_url)
             html_path.write_text(html, encoding="utf-8")
             await page.goto(f"file://{html_path}")
             await page.wait_for_function("window.READY === true")

@@ -256,6 +256,9 @@ tl.seek(t);  // Playwright 调用：精确 seek 到时间 t 后截图
 | POST | `/api/projects/{id}/render` | 启动渲染（异步） | — |
 | GET | `/api/projects/{id}/render/status` | 渲染进度 | — |
 | GET | `/api/projects/{id}/download` | 下载 MP4 | — |
+| POST | `/api/projects/{id}/scenes/{sid}/image` | 上传场景参考图（multipart） | `file: jpg/png/webp` |
+| DELETE | `/api/projects/{id}/scenes/{sid}/image` | 删除场景参考图 | — |
+| GET | `/api/projects/{id}/images/{fname}` | 场景图片静态服务 | — |
 
 ### 示例：通过 API 生成视频
 
@@ -403,13 +406,44 @@ PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright python -m
 3. **单机渲染**：渲染过程为单线程逐帧截图，30 秒视频约需 3-5 分钟
 4. **macOS only**：当前仅验证 macOS，Windows 支持规划中
 
+## 场景参考图（v0.3.0）
+
+用户可为任意分镜上传参考图，图片自动按布局出现在画面中，与文字动效、配音协同呈现。
+
+### 支持格式
+
+- jpg / png / webp，≤10MB
+- 上传后服务端用 Pillow 统一转存 jpg（去 EXIF 旋转），确保渲染确定性
+
+### 图片呈现规则
+
+| 布局 | 图片位置 | 遮罩 | Ken Burns |
+|------|---------|------|-----------|
+| `split-content` | 右侧卡片位（替换原文字卡） | 无 | scale 1→1.06 |
+| `hero-center` | 全屏背景层 | 0.42 轻遮罩 | scale 1→1.05 |
+| `stat-highlight` | 全屏背景层 | 0.62 较重遮罩 | scale 1→1.05 |
+
+可在 Web UI 手动指定「图片呈现」覆盖默认（自动/卡片位/全屏背景），以及「填充方式」（cover/contain）。
+
+### 与 TTS 的关系
+
+图片不影响配音。**换图/删图后只需重新渲染 MP4，无需重新 TTS。**
+
+### 确定性保障
+
+- 图片本地化存储，文件名固定 `{sid}.jpg`
+- 渲染时通过 Playwright `file://` 协议加载本地绝对路径，无网络依赖
+- Pillow 在上传时去 EXIF 旋转，消除方向不确定性
+- Ken Burns 用固定 `power1.inOut` 缓动，时长锁死音频时长
+
 ### 后续路线
 
 | 版本 | 目标 | 状态 |
 |------|------|------|
-| v0.2 | Kokoro 本地 TTS 集成 | 待开始 |
-| v0.3 | LLM 智能分镜默认启用 | 待开始 |
-| v0.4 | 更多动画模板（5+ 布局） | 待开始 |
-| v0.5 | 桌面应用打包（Tauri/pywebview） | 待开始 |
-| v0.6 | Windows 平台支持 | 待开始 |
+| v0.2 | Kokoro 本地 TTS 集成 | ✅ 完成（2026-08-23） |
+| v0.3 | **场景参考图（用户上传图片）** | ✅ 完成（2026-08-30） |
+| v0.4 | LLM 智能分镜默认启用 | 待开始 |
+| v0.5 | 更多动画模板（5+ 布局） | 待开始 |
+| v0.6 | 桌面应用打包（Tauri/pywebview） | 待开始 |
+| v0.7 | Windows 平台支持 | 待开始 |
 | v1.0 | 正式发布 | 待开始 |

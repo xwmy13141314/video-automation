@@ -33,6 +33,24 @@
     transform-origin: top left;
   }
 
+  /* ---------- 参考图（v0.2.0） ---------- */
+  .bg-image {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    z-index: 0; object-fit: {{ image_fit }};
+  }
+  .bg-veil {
+    position: absolute; inset: 0; z-index: 1;
+    background: var(--bg); opacity: 0;
+  }
+  .img-card {
+    width: 100%; height: 100%; display: block;
+    border-radius: inherit; object-fit: {{ image_fit }};
+  }
+  .split-content .right.has-img { overflow: hidden; }
+  /* 层级：背景图 0 < 遮罩 1 < 装饰 2 < 内容 3（保证文字始终可读） */
+  .deco { z-index: 2; }
+  #stage section { position: relative; z-index: 3; }
+
   /* ---------- 装饰背景 ---------- */
   .deco { position: absolute; border-radius: 50%; pointer-events: none; }
   .deco-a { width: 46vmin; height: 46vmin; right: -12vmin; top: -14vmin;
@@ -88,6 +106,10 @@
 </head>
 <body>
 <div id="stage">
+  {% if has_image and image_mode == "background" %}
+  <img class="bg-image" src="{{ image_url }}" alt="">
+  <div class="bg-veil"></div>
+  {% endif %}
   <div class="deco deco-a" data-anim="deco"></div>
   <div class="deco deco-b" data-anim="deco"></div>
 
@@ -114,7 +136,13 @@
       <h1 class="headline" data-anim="headline">{{ scene.headline }}</h1>
       {% if scene.body %}<p class="body" data-anim="body">{{ scene.body }}</p>{% endif %}
     </div>
-    <div class="right" data-anim="card">{{ card_glyph }}</div>
+    <div class="right{% if has_image and image_mode == 'card' %} has-img{% endif %}" data-anim="card">
+      {% if has_image and image_mode == "card" %}
+      <img class="img-card" src="{{ image_url }}" alt="">
+      {% else %}
+      {{ card_glyph }}
+      {% endif %}
+    </div>
   </section>
   {% endif %}
 </div>
@@ -138,6 +166,24 @@
   tl.fromTo("[data-anim=deco]", { scale: 0.85, opacity: 0 }, 
             { scale: 1, opacity: 1, duration: enter, ease: "power2.out", stagger: 0.12 }, 0);
   tl.to(".deco-a", { x: "-3vmin", y: "2vmin", duration: DURATION, ease: "none" }, 0);
+
+  // 参考图（v0.2.0，确定性：固定缓动 Ken Burns 推近）
+  if (SCENE.image_url) {
+    if (SCENE.image_mode === "background") {
+      const VEIL = {{ 0.62 if scene.layout == "stat-highlight" else 0.42 }};
+      tl.fromTo(".bg-image",
+        { scale: 1, opacity: 0 },
+        { scale: 1.05, opacity: 1, duration: DURATION, ease: "power1.inOut" }, 0);
+      tl.fromTo(".bg-veil",
+        { opacity: 0 },
+        { opacity: VEIL, duration: enter, ease: "power1.out" }, 0);
+    } else {
+      const img = document.querySelector(".img-card");
+      if (img) tl.fromTo(img,
+        { scale: 1 },
+        { scale: 1.06, duration: DURATION, ease: "power1.inOut" }, 0);
+    }
+  }
 
   // kicker 徽标
   tl.fromTo("[data-anim=kicker]",
@@ -207,7 +253,24 @@
     };
   }
 
-  window.READY = true;
+  // READY：等待所有图片加载完成（渲染截图不截到未加载图片；4s 兜底防阻塞）
+  const _imgs = Array.from(document.querySelectorAll("img"));
+  let _ready = false;
+  const _markReady = () => { if (!_ready) { _ready = true; window.READY = true; } };
+  if (_imgs.length === 0) {
+    _markReady();
+  } else {
+    let _remain = _imgs.length;
+    const _one = () => { if (--_remain <= 0) _markReady(); };
+    _imgs.forEach(im => {
+      if (im.complete && im.naturalWidth > 0) { _one(); }
+      else {
+        im.addEventListener("load", _one, { once: true });
+        im.addEventListener("error", _one, { once: true });
+      }
+    });
+    setTimeout(_markReady, 4000);
+  }
 </script>
 </body>
 </html>

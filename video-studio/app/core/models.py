@@ -29,6 +29,10 @@ class Scene(BaseModel):
     audio_path: Optional[str] = None   # 相对项目目录的音频文件名
     audio_duration: Optional[float] = None
     word_timestamps: list[WordTimestamp] = Field(default_factory=list)
+    # ---- 参考图（可选，v0.2.0）----
+    image_path: Optional[str] = None  # 图片文件名，存 data/{pid}/images/
+    image_mode: Literal["auto", "card", "background"] = "auto"
+    image_fit: Literal["cover", "contain"] = "cover"
 
 
 class Project(BaseModel):
@@ -88,9 +92,9 @@ THEMES: dict[str, dict[str, str]] = {
 }
 
 LAYOUT_INFO = {
-    "hero-center": "居中大标题 — 适合开场/金句/总结",
-    "split-content": "左文右卡 — 适合要点阐述",
-    "stat-highlight": "数字强调 — 适合数据/亮点",
+    "hero-center": "居中大标题 — 适合开场/金句/总结（有图时图片作全屏背景）",
+    "split-content": "左文右卡 — 适合要点阐述（有图时图片放右侧卡片位）",
+    "stat-highlight": "数字强调 — 适合数据/亮点（有图时图片作低存在感背景）",
 }
 
 # 中文语速：字/秒（用于规则估算，生成音频后以实测时长为准）

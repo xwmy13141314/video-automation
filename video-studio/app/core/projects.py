@@ -57,3 +57,38 @@ def save_scene_audio(project: Project, scene: Scene, audio_bytes: bytes,
     scene.audio_path = fname
     scene.audio_duration = duration
     scene.word_timestamps = words
+
+
+def save_scene_image(project: Project, scene: Scene, image_bytes: bytes) -> None:
+    """规范化转存场景参考图为 JPEG（确定性：去 EXIF 旋转、统一编码、固定文件名）"""
+    import io
+    from PIL import Image, ImageOps
+
+    img = Image.open(io.BytesIO(image_bytes))
+    img = ImageOps.exif_transpose(img)          # 应用 EXIF 方向，消除旋转不确定性
+    if img.mode != "RGB":
+        if "A" in img.mode or "P" in img.mode:  # 透明区域铺白底
+            img = img.convert("RGBA")
+            bg = Image.new("RGB", img.size, (255, 255, 255))
+            bg.paste(img, mask=img.split()[-1])
+            img = bg
+        else:
+            img = img.convert("RGB")
+    # 限制最长边（1920 画幅下足够，同时控制文件体积）
+    if max(img.size) > 2048:
+        img.thumbnail((2048, 2048), Image.LANCZOS)
+
+    d = project_dir(project.id) / "images"
+    d.mkdir(parents=True, exist_ok=True)
+    fname = f"{scene.id}.jpg"
+    img.save(d / fname, "JPEG", quality=90, optimize=True)
+    scene.image_path = fname
+
+
+def delete_scene_image(project: Project, scene: Scene) -> None:
+    """删除场景图片文件并清空字段"""
+    if scene.image_path:
+        f = project_dir(project.id) / "images" / scene.image_path
+        if f.exists():
+            f.unlink()
+    scene.image_path = None

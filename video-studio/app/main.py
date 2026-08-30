@@ -9,6 +9,9 @@
   POST /api/projects/{id}/tts        生成全部配音
   POST /api/projects/{id}/tts/{sid}  重新生成单场景配音
   GET  /api/projects/{id}/audio/{fname}  音频文件
+  POST /api/projects/{id}/scenes/{sid}/image  上传场景参考图
+  DELETE /api/projects/{id}/scenes/{sid}/image 删除场景参考图
+  GET  /api/projects/{id}/images/{fname}      场景图片文件
   GET  /api/projects/{id}/preview/{sid}  场景预览 HTML
   POST /api/projects/{id}/render      渲染 MP4
   GET  /api/projects/{id}/download    下载 MP4
@@ -18,7 +21,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -164,6 +167,59 @@ async def get_audio(pid: str, fname: str):
     return FileResponse(f, media_type=media)
 
 
+# ------------------------------- 场景参考图 -------------------------------
+ALLOWED_IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+MAX_IMAGE_SIZE = 10 * 1024 * 1024  # 10MB
+
+
+@app.post("/api/projects/{pid}/scenes/{sid}/image")
+async def upload_scene_image(pid: str, sid: str, file: UploadFile = File(...)):
+    p = store.load_project(pid)
+    if not p:
+        raise HTTPException(404, "项目不存在")
+    scene = next((s for s in p.scenes if s.id == sid), None)
+    if not scene:
+        raise HTTPException(404, "场景不存在")
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "上传的文件为空")
+    if len(data) > MAX_IMAGE_SIZE:
+        raise HTTPException(400, "图片过大（上限 10MB）")
+    ext = ALLOWED_IMAGE_TYPES.get(file.content_type or "")
+    if not ext:
+        raise HTTPException(400, "不支持的图片格式，请使用 jpg / png / webp")
+
+    try:
+        store.save_scene_image(p, scene, data)
+    except Exception as e:
+        raise HTTPException(400, f"图片处理失败：{e}")
+    store.save_project(p)
+    return {"image_path": scene.image_path, "image_mode": scene.image_mode,
+            "image_fit": scene.image_fit}
+
+
+@app.delete("/api/projects/{pid}/scenes/{sid}/image")
+async def remove_scene_image(pid: str, sid: str):
+    p = store.load_project(pid)
+    if not p:
+        raise HTTPException(404, "项目不存在")
+    scene = next((s for s in p.scenes if s.id == sid), None)
+    if not scene:
+        raise HTTPException(404, "场景不存在")
+    store.delete_scene_image(p, scene)
+    store.save_project(p)
+    return {"done": True}
+
+
+@app.get("/api/projects/{pid}/images/{fname}")
+async def get_image(pid: str, fname: str):
+    f = store.project_dir(pid) / "images" / fname
+    if not f.exists():
+        raise HTTPException(404)
+    return FileResponse(f, media_type="image/jpeg")
+
+
 # ------------------------------- 预览 -------------------------------
 @app.get("/api/projects/{pid}/preview/{sid}", response_class=HTMLResponse)
 async def preview_scene(pid: str, sid: str):
@@ -174,8 +230,11 @@ async def preview_scene(pid: str, sid: str):
         if scene.id == sid:
             audio_url = (f"/api/projects/{pid}/audio/{scene.audio_path}"
                          if scene.audio_path else "")
+            image_url = (f"/api/projects/{pid}/images/{scene.image_path}"
+                        if scene.image_path else "")
             return HTMLResponse(render_scene_html(p, scene, i, "preview", audio_url,
-                                                  static_base="/static"))
+                                                  static_base="/static",
+                                                  image_url=image_url))
     raise HTTPException(404, "场景不存在")
 
 
